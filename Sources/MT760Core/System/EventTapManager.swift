@@ -83,18 +83,30 @@ public final class EventTapManager {
             (1 << CGEventType.mouseMoved.rawValue)
 
         let refcon = Unmanaged.passUnretained(self).toOpaque()
-        guard let tap = CGEvent.tapCreate(
+        let callback: CGEventTapCallBack = { proxy, type, event, userInfo in
+            guard let userInfo else { return Unmanaged.passUnretained(event) }
+            let manager = Unmanaged<EventTapManager>.fromOpaque(userInfo).takeUnretainedValue()
+            return manager.handleCallback(proxy: proxy, type: type, event: event)
+        }
+
+        // Prefer .cghidEventTap, falling back to .cgSessionEventTap if macOS restricts HID tap.
+        let createdTap = CGEvent.tapCreate(
             tap: .cghidEventTap,
             place: .headInsertEventTap,
             options: .defaultTap,
             eventsOfInterest: mask,
-            callback: { proxy, type, event, userInfo in
-                guard let userInfo else { return Unmanaged.passUnretained(event) }
-                let manager = Unmanaged<EventTapManager>.fromOpaque(userInfo).takeUnretainedValue()
-                return manager.handleCallback(proxy: proxy, type: type, event: event)
-            },
+            callback: callback,
             userInfo: refcon
-        ) else {
+        ) ?? CGEvent.tapCreate(
+            tap: .cgSessionEventTap,
+            place: .headInsertEventTap,
+            options: .defaultTap,
+            eventsOfInterest: mask,
+            callback: callback,
+            userInfo: refcon
+        )
+
+        guard let tap = createdTap else {
             return false
         }
 
