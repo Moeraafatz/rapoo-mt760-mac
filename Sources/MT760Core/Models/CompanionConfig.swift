@@ -2,6 +2,7 @@ import Foundation
 
 /// Smooth scrolling feel presets (frame-rate-independent decay parameters).
 public enum SmoothScrollPreset: String, Codable, CaseIterable, Identifiable, Sendable {
+    case trackpad
     case crisp
     case balanced
     case fluid
@@ -11,6 +12,7 @@ public enum SmoothScrollPreset: String, Codable, CaseIterable, Identifiable, Sen
 
     public var displayName: String {
         switch self {
+        case .trackpad: return "Trackpad (macOS Native)"
         case .crisp: return "Crisp"
         case .balanced: return "Balanced"
         case .fluid: return "Fluid"
@@ -20,30 +22,44 @@ public enum SmoothScrollPreset: String, Codable, CaseIterable, Identifiable, Sen
 
     public var subtitle: String {
         switch self {
+        case .trackpad: return "Silky MacBook trackpad inertia & rubber-band glide"
         case .crisp: return "Snappy response, short tail"
         case .balanced: return "Natural ProMotion glide"
-        case .fluid: return "Silky long-momentum glide"
+        case .fluid: return "Long-momentum glide"
         case .linear: return "Constant-rate interpolation"
         }
     }
 
-    /// Exponential decay rate (lambda, 1/sec) — higher = stops faster.
+    /// Exponential decay rate (lambda, 1/sec) — lower = longer trackpad inertia coast.
     public var decayRate: Double {
         switch self {
-        case .crisp: return 22.0
-        case .balanced: return 14.0
-        case .fluid: return 8.5
-        case .linear: return 16.0
+        case .trackpad: return 6.8
+        case .crisp: return 18.0
+        case .balanced: return 11.5
+        case .fluid: return 5.5
+        case .linear: return 14.0
         }
     }
 
     /// Base pixel impulse per wheel notch.
     public var pixelsPerNotch: Double {
         switch self {
-        case .crisp: return 42.0
-        case .balanced: return 54.0
-        case .fluid: return 68.0
-        case .linear: return 48.0
+        case .trackpad: return 74.0
+        case .crisp: return 46.0
+        case .balanced: return 60.0
+        case .fluid: return 82.0
+        case .linear: return 52.0
+        }
+    }
+
+    /// Progressive velocity boost multiplier when flicking consecutive wheel notches quickly.
+    public var flickAcceleration: Double {
+        switch self {
+        case .trackpad: return 0.45
+        case .crisp: return 0.15
+        case .balanced: return 0.30
+        case .fluid: return 0.55
+        case .linear: return 0.0
         }
     }
 }
@@ -121,18 +137,18 @@ public struct CompanionConfig: Codable, Equatable, Sendable {
 
     // MARK: - Vertical Scrolling
     public var smoothScrollEnabled: Bool = true
-    public var smoothScrollPreset: SmoothScrollPreset = .balanced
+    public var smoothScrollPreset: SmoothScrollPreset = .trackpad
     public var scrollSpeedMultiplier: Double = 1.0
     public var invertMouseScrollDirection: Bool = true
     public var shiftScrollHorizontal: Bool = true
 
     // MARK: - Hall-Effect Side Thumb Wheel
     public var thumbWheelMode: ThumbWheelMode = .horizontalScroll
-    public var thumbWheelSpeed: Double = 1.0
+    public var thumbWheelSpeed: Double = 1.2
     public var thumbWheelInvert: Bool = false
-    /// Accidental-Brush Guard: requires a second thumb-wheel tick within this window
-    /// (ms) or cumulative notches >= threshold before emitting output, ignoring stray brushes.
-    public var thumbWheelBrushGuardEnabled: Bool = true
+    /// Accidental-Brush Guard: optional confirmation window to ignore stray brushes near Back/Forward.
+    /// Off by default so horizontal scrolling responds instantaneously like a MacBook Trackpad.
+    public var thumbWheelBrushGuardEnabled: Bool = false
     public var thumbWheelBrushGuardWindowMs: Double = 180.0
     public var thumbWheelBrushGuardMinTicks: Int = 2
 

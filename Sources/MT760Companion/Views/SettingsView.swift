@@ -265,6 +265,16 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Startup & Login") {
+                Toggle("Launch MT760 Companion Automatically at Login", isOn: Binding(
+                    get: { coordinator.launchAtLoginEnabled },
+                    set: { coordinator.setLaunchAtLogin($0) }
+                ))
+                Text("Status: \(coordinator.launchAtLoginStatus) (uses native macOS SMAppService).")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Bluetooth Battery & Alerts") {
                 Toggle("Show Battery Percentage in Menu Bar", isOn: $coordinator.config.showBatteryInMenuBar)
                 Toggle("Notify on Low Battery", isOn: $coordinator.config.lowBatteryAlertEnabled)

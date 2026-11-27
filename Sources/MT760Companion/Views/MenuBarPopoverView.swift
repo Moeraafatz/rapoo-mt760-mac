@@ -106,6 +106,10 @@ struct MenuBarPopoverView: View {
                 .disabled(!coordinator.config.isEnabled)
             Toggle("Linear Pointer Curve (No Accel)", isOn: $coordinator.config.linearPointerCurveEnabled)
                 .disabled(!coordinator.config.isEnabled)
+            Toggle("Launch at Login", isOn: Binding(
+                get: { coordinator.launchAtLoginEnabled },
+                set: { coordinator.setLaunchAtLogin($0) }
+            ))
         }
         .toggleStyle(.switch)
         .controlSize(.small)

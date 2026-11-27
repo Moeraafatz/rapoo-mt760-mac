@@ -98,7 +98,7 @@ public final class ThumbWheelEngine {
             return .ignoreBrush
 
         case .horizontalScroll:
-            let basePixels = config.smoothScrollPreset.pixelsPerNotch * 0.85
+            let basePixels = config.smoothScrollPreset.pixelsPerNotch * 1.15
             return .horizontalScroll(pixels: directed * basePixels * config.thumbWheelSpeed)
 
         case .systemVolume:

@@ -69,4 +69,28 @@ final class SmoothScrollEngineTests: XCTestCase {
         XCTAssertTrue(idle)
         XCTAssertEqual(totalX, 50, accuracy: 0.5)
     }
+
+    func testTrackpadScrollAndMomentumPhaseTransitions() {
+        let engine = SmoothScrollEngine(autoStartTimer: false)
+        engine.addImpulse(deltaX: 0, deltaY: 160, preset: .trackpad, now: 10.0)
+
+        // First frame begins active trackpad scroll
+        let f1 = engine.step(dt: 1.0 / 120.0, now: 10.008)
+        XCTAssertEqual(f1.scrollPhase, SmoothScrollEngine.PhaseValue.began)
+        XCTAssertEqual(f1.momentumPhase, SmoothScrollEngine.PhaseValue.momentumNone)
+
+        // Second frame continues active scroll
+        let f2 = engine.step(dt: 1.0 / 120.0, now: 10.016)
+        XCTAssertEqual(f2.scrollPhase, SmoothScrollEngine.PhaseValue.changed)
+
+        // After activeToMomentumDelay (>85ms), ends active phase and starts momentum coast
+        let fEndActive = engine.step(dt: 1.0 / 120.0, now: 10.12)
+        XCTAssertEqual(fEndActive.scrollPhase, SmoothScrollEngine.PhaseValue.ended)
+
+        let fMomBegin = engine.step(dt: 1.0 / 120.0, now: 10.128)
+        XCTAssertEqual(fMomBegin.momentumPhase, SmoothScrollEngine.PhaseValue.momentumBegin)
+
+        let fMomCont = engine.step(dt: 1.0 / 120.0, now: 10.136)
+        XCTAssertEqual(fMomCont.momentumPhase, SmoothScrollEngine.PhaseValue.momentumContinue)
+    }
 }

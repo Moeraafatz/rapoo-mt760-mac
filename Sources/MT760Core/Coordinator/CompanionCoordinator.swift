@@ -53,6 +53,8 @@ public final class CompanionCoordinator: ObservableObject {
     @Published public private(set) var isAccessibilityTrusted: Bool = false
     @Published public private(set) var isEventTapRunning: Bool = false
     @Published public private(set) var isSecureInputEnabled: Bool = false
+    @Published public private(set) var launchAtLoginEnabled: Bool = false
+    @Published public private(set) var launchAtLoginStatus: String = "Off"
     @Published public private(set) var eventLog: [EventLogEntry] = []
 
     public let configStore: ConfigStore
@@ -68,6 +70,7 @@ public final class CompanionCoordinator: ObservableObject {
     private let eventTapManager = EventTapManager()
     private let appProfileObserver = AppProfileObserver()
     private let powerAssertions = PowerAssertions()
+    private let launchAtLoginManager = LaunchAtLoginManager()
 
     private var telemetryTimer: Timer?
     private var deviceTimer: Timer?
@@ -92,6 +95,7 @@ public final class CompanionCoordinator: ObservableObject {
 
         isAccessibilityTrusted = EventTapManager.isAccessibilityTrusted(prompt: false)
         isSecureInputEnabled = EventTapManager.isSecureInputEnabled()
+        refreshLaunchAtLoginStatus()
 
         appProfileObserver.onAppActivated = { [weak self] bundleID, appName in
             Task { @MainActor in
@@ -156,6 +160,21 @@ public final class CompanionCoordinator: ObservableObject {
         checkLowBatteryNotification(snapshot: snapshot)
     }
 
+    public func refreshLaunchAtLoginStatus() {
+        launchAtLoginEnabled = launchAtLoginManager.isEnabled
+        launchAtLoginStatus = launchAtLoginManager.statusDescription
+    }
+
+    public func setLaunchAtLogin(_ enabled: Bool) {
+        let ok = launchAtLoginManager.setEnabled(enabled)
+        refreshLaunchAtLoginStatus()
+        if ok {
+            appendLog(.system, enabled ? "Launch at Login enabled" : "Launch at Login disabled")
+        } else {
+            appendLog(.system, "Launch at Login failed (\(launchAtLoginStatus))")
+        }
+    }
+
     public func resetPollingPeak() {
         pollingMonitor.reset()
         pollingMetrics = PollingMetrics()
@@ -180,8 +199,8 @@ public final class CompanionCoordinator: ObservableObject {
     // MARK: - Private Setup
 
     private func configurePipelines() {
-        smoothScrollEngine.onEmitDelta = { [weak self] dx, dy in
-            self?.synthesizer.postSmoothScroll(deltaX: dx, deltaY: dy)
+        smoothScrollEngine.onEmitFrame = { [weak self] frame in
+            self?.synthesizer.postTrackpadScroll(frame)
         }
 
         eventTapManager.onTapReenabled = { [weak self] reason in
@@ -355,7 +374,13 @@ public final class CompanionCoordinator: ObservableObject {
         }
 
         let rawY = event.getIntegerValueField(.scrollWheelEventDeltaAxis1)
-        let rawX = event.getIntegerValueField(.scrollWheelEventDeltaAxis2)
+        var rawX = event.getIntegerValueField(.scrollWheelEventDeltaAxis2)
+        if rawX == 0 {
+            let pointX = event.getIntegerValueField(.scrollWheelEventPointDeltaAxis2)
+            if pointX != 0 {
+                rawX = pointX > 0 ? 1 : -1
+            }
+        }
         let effectiveSmooth = profile?.smoothScrollOverride ?? config.smoothScrollEnabled
 
         // Hall-effect side thumb wheel emits discrete horizontal deltas (axis 2).
@@ -372,7 +397,7 @@ public final class CompanionCoordinator: ObservableObject {
                 return nil
             case let .horizontalScroll(pixels):
                 if effectiveSmooth {
-                    smoothScrollEngine.addImpulse(deltaX: pixels, deltaY: 0, preset: config.smoothScrollPreset)
+                    smoothScrollEngine.addImpulse(deltaX: pixels, deltaY: 0, preset: config.smoothScrollPreset, now: now)
                 } else {
                     synthesizer.postSmoothScroll(deltaX: Int32(pixels.rounded()), deltaY: 0)
                 }
@@ -401,9 +426,9 @@ public final class CompanionCoordinator: ObservableObject {
         if effectiveSmooth {
             let pixels = directedY * config.smoothScrollPreset.pixelsPerNotch * config.scrollSpeedMultiplier
             if routeHorizontal {
-                smoothScrollEngine.addImpulse(deltaX: pixels, deltaY: 0, preset: config.smoothScrollPreset)
+                smoothScrollEngine.addImpulse(deltaX: pixels, deltaY: 0, preset: config.smoothScrollPreset, now: now)
             } else {
-                smoothScrollEngine.addImpulse(deltaX: 0, deltaY: pixels, preset: config.smoothScrollPreset)
+                smoothScrollEngine.addImpulse(deltaX: 0, deltaY: pixels, preset: config.smoothScrollPreset, now: now)
             }
             return nil
         }

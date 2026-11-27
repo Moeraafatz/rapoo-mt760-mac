@@ -12,20 +12,45 @@ public final class EventSynthesizer {
         self.source = CGEventSource(stateID: .hidSystemState)
     }
 
-    /// Posts a smooth pixel-level scroll event (vertical and/or horizontal).
-    public func postSmoothScroll(deltaX: Int32, deltaY: Int32) {
-        guard deltaX != 0 || deltaY != 0 else { return }
+    // Raw CGEventField indices for authentic macOS Trackpad continuous & phase scroll events.
+    private static let isContinuousField = CGEventField(rawValue: 88)!
+    private static let scrollPhaseField = CGEventField(rawValue: 99)!
+    private static let momentumPhaseField = CGEventField(rawValue: 123)!
+
+    /// Posts a MacBook Trackpad-identical continuous pixel scroll frame with native
+    /// `scrollPhase` and `momentumPhase` (enabling rubber-band overscroll & silky inertia).
+    public func postTrackpadScroll(_ frame: ScrollPhaseFrame) {
         guard let event = CGEvent(
             scrollWheelEvent2Source: source,
             units: .pixel,
             wheelCount: 2,
-            wheel1: deltaY,
-            wheel2: deltaX,
+            wheel1: frame.deltaY,
+            wheel2: frame.deltaX,
             wheel3: 0
         ) else { return }
 
+        // Mark as continuous trackpad-style scroll with exact point & fixed-point deltas.
+        event.setIntegerValueField(Self.isContinuousField, value: 1)
+        event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: Int64(frame.deltaY))
+        event.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: Int64(frame.deltaX))
+        event.setIntegerValueField(.scrollWheelEventFixedPtDeltaAxis1, value: Int64(frame.deltaY) << 16)
+        event.setIntegerValueField(.scrollWheelEventFixedPtDeltaAxis2, value: Int64(frame.deltaX) << 16)
+        event.setIntegerValueField(Self.scrollPhaseField, value: frame.scrollPhase)
+        event.setIntegerValueField(Self.momentumPhaseField, value: frame.momentumPhase)
         event.setIntegerValueField(.eventSourceUserData, value: RapooHardware.syntheticEventTag)
+
         event.post(tap: .cghidEventTap)
+    }
+
+    /// Posts a smooth pixel-level scroll event (vertical and/or horizontal).
+    public func postSmoothScroll(deltaX: Int32, deltaY: Int32) {
+        guard deltaX != 0 || deltaY != 0 else { return }
+        postTrackpadScroll(ScrollPhaseFrame(
+            deltaX: deltaX,
+            deltaY: deltaY,
+            scrollPhase: SmoothScrollEngine.PhaseValue.changed,
+            momentumPhase: SmoothScrollEngine.PhaseValue.momentumNone
+        ))
     }
 
     /// Posts a keyboard shortcut (keyDown + keyUp) with modifiers.
