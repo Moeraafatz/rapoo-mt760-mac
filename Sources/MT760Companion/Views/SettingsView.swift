@@ -19,6 +19,9 @@ struct SettingsView: View {
             buttonsAndGesturesTab
                 .tabItem { Label("Buttons & Gestures", systemImage: "hand.draw") }
 
+            magicMouseTab
+                .tabItem { Label("Magic Mouse", systemImage: "sparkles") }
+
             profilesTab
                 .tabItem { Label("App Profiles", systemImage: "app.badge.checkmark") }
 
@@ -171,6 +174,40 @@ struct SettingsView: View {
                         .monospacedDigit()
                         .frame(width: 52, alignment: .trailing)
                 }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    // MARK: - Magic Mouse Tab
+
+    private var magicMouseTab: some View {
+        Form {
+            Section("Apple Magic Mouse Gestures & Interactions") {
+                Toggle("Smart Zoom (Double-Click Middle Click)", isOn: $coordinator.config.magicSmartZoomEnabled)
+                Text("Double-clicking Middle Click zooms in on web pages, PDFs, and documents; double-clicking again snaps back to 100%.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Toggle("Pinch-to-Zoom (⌃ + Scroll or ⌘ + Thumb Wheel)", isOn: $coordinator.config.magicPinchZoomEnabled)
+                Text("Hold Control while scrolling the main wheel, or hold Command while rolling the side thumb wheel, to smoothly zoom in/out.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Toggle("Switch Spaces (⌥ + Side Thumb Wheel)", isOn: $coordinator.config.magicOptionThumbSpacesEnabled)
+                Text("Hold Option while rolling the Hall-effect side wheel to switch between full-screen macOS Spaces.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Toggle("Swipe Between Pages (Rapid Thumb Wheel Flick)", isOn: $coordinator.config.magicSwipeBetweenPagesEnabled)
+                Text("A fast 3-tick flick on the side thumb wheel navigates Back/Forward while normal rolls keep horizontal scrolling.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Toggle("360° Free-Axis Canvas Panning (⌥ + Middle Drag)", isOn: $coordinator.config.magicFreeAxisPanEnabled)
+                Text("Hold Option + Middle Click and drag in any diagonal direction to pan smoothly in Figma, Maps, Preview, and canvases.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

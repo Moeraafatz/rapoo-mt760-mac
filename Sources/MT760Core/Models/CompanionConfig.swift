@@ -106,6 +106,10 @@ public enum GestureAction: String, Codable, CaseIterable, Identifiable, Sendable
     case appExpose
     case previousSpace
     case nextSpace
+    case showDesktop
+    case launchpad
+    case dictionaryLookup
+    case quickLook
     case none
 
     public var id: String { rawValue }
@@ -116,6 +120,10 @@ public enum GestureAction: String, Codable, CaseIterable, Identifiable, Sendable
         case .appExpose: return "App Exposé"
         case .previousSpace: return "Previous Space"
         case .nextSpace: return "Next Space"
+        case .showDesktop: return "Show Desktop"
+        case .launchpad: return "Launchpad"
+        case .dictionaryLookup: return "Dictionary Lookup (⌃⌘D)"
+        case .quickLook: return "Quick Look (Space)"
         case .none: return "None"
         }
     }
@@ -126,6 +134,10 @@ public enum GestureAction: String, Codable, CaseIterable, Identifiable, Sendable
         case .appExpose: return .appExpose
         case .previousSpace: return .previousSpace
         case .nextSpace: return .nextSpace
+        case .showDesktop: return .showDesktop
+        case .launchpad: return .launchpad
+        case .dictionaryLookup: return .dictionaryLookup
+        case .quickLook: return .quickLook
         case .none: return nil
         }
     }
@@ -165,6 +177,18 @@ public struct CompanionConfig: Codable, Equatable, Sendable {
     public var gestureDownAction: GestureAction = .appExpose
     public var gestureLeftAction: GestureAction = .previousSpace
     public var gestureRightAction: GestureAction = .nextSpace
+
+    // MARK: - Magic Mouse Features
+    /// Double-click Middle Click toggles Smart Zoom (Zoom In / Reset 100%).
+    public var magicSmartZoomEnabled: Bool = true
+    /// Hold Control + Scroll (or Command + Thumb Wheel) to simulate Pinch-to-Zoom.
+    public var magicPinchZoomEnabled: Bool = true
+    /// Hold Option + Thumb Wheel to fluidly switch between macOS Spaces.
+    public var magicOptionThumbSpacesEnabled: Bool = true
+    /// Rapid side thumb-wheel flick triggers Back/Forward page swipe.
+    public var magicSwipeBetweenPagesEnabled: Bool = false
+    /// Hold Option + Middle Drag for 360° free-axis canvas panning (Figma, Maps, Preview).
+    public var magicFreeAxisPanEnabled: Bool = true
 
     // MARK: - Pointer Curve
     public var linearPointerCurveEnabled: Bool = false

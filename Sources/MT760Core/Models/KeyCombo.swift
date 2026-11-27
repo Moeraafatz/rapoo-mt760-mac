@@ -34,15 +34,20 @@ public struct KeyCombo: Codable, Equatable, Hashable, Sendable {
 
     // MARK: - Standard macOS Keycodes
     public enum KeyCode {
+        public static let d: UInt16 = 0x02             // D
+        public static let zero: UInt16 = 0x1D          // 0
         public static let leftBracket: UInt16 = 0x21   // [
         public static let rightBracket: UInt16 = 0x1E  // ]
         public static let minus: UInt16 = 0x1B         // -
         public static let equal: UInt16 = 0x18         // = / +
+        public static let tab: UInt16 = 0x30
+        public static let space: UInt16 = 0x31
+        public static let f11: UInt16 = 0x67
+        public static let f4: UInt16 = 0x76
         public static let leftArrow: UInt16 = 0x7B
         public static let rightArrow: UInt16 = 0x7C
         public static let downArrow: UInt16 = 0x7D
         public static let upArrow: UInt16 = 0x7E
-        public static let tab: UInt16 = 0x30
     }
 
     // MARK: - Common Shortcut Presets
@@ -60,6 +65,12 @@ public struct KeyCombo: Codable, Equatable, Hashable, Sendable {
 
     public static let cmdPlus = KeyCombo(keyCode: KeyCode.equal, command: true)
     public static let cmdMinus = KeyCombo(keyCode: KeyCode.minus, command: true)
+    public static let cmdZero = KeyCombo(keyCode: KeyCode.zero, command: true)
+
+    public static let dictionaryLookup = KeyCombo(keyCode: KeyCode.d, command: true, control: true)
+    public static let quickLook = KeyCombo(keyCode: KeyCode.space)
+    public static let showDesktop = KeyCombo(keyCode: KeyCode.f11)
+    public static let launchpad = KeyCombo(keyCode: KeyCode.f4)
 
     public static let missionControl = KeyCombo(keyCode: KeyCode.upArrow, control: true)
     public static let appExpose = KeyCombo(keyCode: KeyCode.downArrow, control: true)

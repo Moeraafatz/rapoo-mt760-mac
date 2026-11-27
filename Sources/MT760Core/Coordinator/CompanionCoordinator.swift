@@ -63,6 +63,7 @@ public final class CompanionCoordinator: ObservableObject {
     private let thumbWheelEngine = ThumbWheelEngine()
     private let gestureEngine = GestureEngine()
     private let navigationEngine = NavigationEngine()
+    private let magicMouseEngine = MagicMouseEngine()
     private let pollingMonitor = PollingMonitor()
     private let deviceMonitor = DeviceMonitor()
     private let pointerCurveManager = PointerCurveManager()
@@ -261,6 +262,7 @@ public final class CompanionCoordinator: ObservableObject {
         smoothScrollEngine.reset()
         gestureEngine.reset()
         thumbWheelEngine.reset()
+        magicMouseEngine.reset()
 
         if let profile = config.profile(for: bundleID) {
             appendLog(.profile, "Active: \(profile.appName) (\(profile.fullPassthrough ? "Passthrough" : profile.navigationMode.displayName))")
@@ -385,6 +387,42 @@ public final class CompanionCoordinator: ObservableObject {
 
         // Hall-effect side thumb wheel emits discrete horizontal deltas (axis 2).
         if rawX != 0 && rawY == 0 {
+            // Magic Mouse: Command + Thumb Wheel -> Pinch-to-Zoom
+            if case let .sendKeyCombo(combo, label) = magicMouseEngine.handleZoomScroll(
+                delta: Double(rawX),
+                flags: event.flags,
+                isThumbWheel: true,
+                timestamp: now,
+                config: config
+            ) {
+                synthesizer.postKeyCombo(combo)
+                logAsync(.thumbWheel, label)
+                return nil
+            }
+
+            // Magic Mouse: Option + Thumb Wheel -> Interactive Spaces Switching
+            if case let .sendKeyCombo(combo, label) = magicMouseEngine.handleOptionThumbSpaces(
+                rawDelta: Double(rawX),
+                flags: event.flags,
+                timestamp: now,
+                config: config
+            ) {
+                synthesizer.postKeyCombo(combo)
+                logAsync(.thumbWheel, label)
+                return nil
+            }
+
+            // Magic Mouse: Rapid Thumb Wheel Flick -> Swipe Between Pages
+            if case let .sendKeyCombo(combo, label) = magicMouseEngine.handleRapidThumbPageSwipe(
+                rawDelta: Double(rawX),
+                timestamp: now,
+                config: config
+            ) {
+                synthesizer.postKeyCombo(combo)
+                logAsync(.thumbWheel, label)
+                return nil
+            }
+
             let mode = profile?.thumbWheelModeOverride ?? config.thumbWheelMode
             let action = thumbWheelEngine.handleTick(
                 rawDelta: Double(rawX),
@@ -417,6 +455,19 @@ public final class CompanionCoordinator: ObservableObject {
         // Standard vertical mouse wheel (axis 1).
         guard rawY != 0 else {
             return Unmanaged.passUnretained(event)
+        }
+
+        // Magic Mouse: Control + Scroll -> Pinch-to-Zoom Simulation
+        if case let .sendKeyCombo(combo, label) = magicMouseEngine.handleZoomScroll(
+            delta: config.invertMouseScrollDirection ? -Double(rawY) : Double(rawY),
+            flags: event.flags,
+            isThumbWheel: false,
+            timestamp: now,
+            config: config
+        ) {
+            synthesizer.postKeyCombo(combo)
+            logAsync(.scroll, label)
+            return nil
         }
 
         let directedY = config.invertMouseScrollDirection ? -Double(rawY) : Double(rawY)
@@ -454,6 +505,17 @@ public final class CompanionCoordinator: ObservableObject {
     ) -> Unmanaged<CGEvent>? {
         let button = event.getIntegerValueField(.mouseEventButtonNumber)
 
+        // Magic Mouse: Option + Middle Drag -> 360° Free-Axis Canvas Panning
+        if magicMouseEngine.beginFreeAxisPanIfApplicable(
+            buttonNumber: button,
+            flags: event.flags,
+            location: event.location,
+            config: config
+        ) {
+            logAsync(.gesture, "360° Free-Axis Pan started")
+            return nil
+        }
+
         let gestureDecision = gestureEngine.handleButtonDown(
             buttonNumber: button,
             location: event.location,
@@ -480,6 +542,13 @@ public final class CompanionCoordinator: ObservableObject {
     }
 
     nonisolated private func handlePointerMove(_ event: CGEvent, config: CompanionConfig) -> Unmanaged<CGEvent>? {
+        if magicMouseEngine.isFreeAxisPanning {
+            if case let .panCanvas(dx, dy) = magicMouseEngine.updateFreeAxisPan(location: event.location) {
+                synthesizer.postSmoothScroll(deltaX: dx, deltaY: dy)
+            }
+            return nil
+        }
+
         guard gestureEngine.isTrackingGesture else {
             return Unmanaged.passUnretained(event)
         }
@@ -507,12 +576,39 @@ public final class CompanionCoordinator: ObservableObject {
         bundleID: String?
     ) -> Unmanaged<CGEvent>? {
         let button = event.getIntegerValueField(.mouseEventButtonNumber)
+        if magicMouseEngine.endFreeAxisPan(buttonNumber: button) {
+            synthesizer.postTrackpadScroll(ScrollPhaseFrame(
+                deltaX: 0,
+                deltaY: 0,
+                scrollPhase: SmoothScrollEngine.PhaseValue.ended,
+                momentumPhase: SmoothScrollEngine.PhaseValue.momentumNone
+            ))
+            return nil
+        }
+
         let decision = gestureEngine.handleButtonUp(buttonNumber: button, timestamp: now, config: config)
 
         switch decision {
         case .consume:
             return nil
         case let .replayClick(replayedButton):
+            // Magic Mouse Smart Zoom: Double-click Middle Click toggles Zoom In / 100% Reset.
+            if replayedButton == 2 {
+                let zoomAction = magicMouseEngine.handleMiddleQuickTap(timestamp: now, config: config)
+                switch zoomAction {
+                case .smartZoomIn:
+                    synthesizer.postKeyCombo(.cmdPlus)
+                    synthesizer.postKeyCombo(.cmdPlus)
+                    logAsync(.gesture, "Smart Zoom In (Double Middle-Click)")
+                    return nil
+                case .smartZoomReset:
+                    synthesizer.postKeyCombo(.cmdZero)
+                    logAsync(.gesture, "Smart Zoom Reset 100% (Double Middle-Click)")
+                    return nil
+                default:
+                    break
+                }
+            }
             // If the gesture trigger was Back/Forward, route quick tap through smart navigation.
             if replayedButton == 3 || replayedButton == 4 {
                 let nav = navigationEngine.resolve(buttonNumber: replayedButton, activeBundleID: bundleID, config: config)
