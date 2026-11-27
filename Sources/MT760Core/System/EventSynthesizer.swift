@@ -18,7 +18,9 @@ public final class EventSynthesizer {
     private static let momentumPhaseField = CGEventField(rawValue: 123)!
 
     /// Posts a MacBook Trackpad-identical continuous pixel scroll frame with native
-    /// `scrollPhase` and `momentumPhase` (enabling rubber-band overscroll & silky inertia).
+    /// `scrollPhase`, `momentumPhase`, and exact sub-pixel fixed-point precision.
+    /// Posted to `.cgSessionEventTap` so macOS HID mouse-wheel acceleration never
+    /// distorts our VSync-locked smooth curve.
     public func postTrackpadScroll(_ frame: ScrollPhaseFrame) {
         guard let event = CGEvent(
             scrollWheelEvent2Source: source,
@@ -29,17 +31,18 @@ public final class EventSynthesizer {
             wheel3: 0
         ) else { return }
 
-        // Mark as continuous trackpad-style scroll with exact point & fixed-point deltas.
+        // Mark as continuous trackpad-style scroll.
+        // CoreGraphics fixed-point delta is in 1/10th point units (verified on macOS 27.2.1).
         event.setIntegerValueField(Self.isContinuousField, value: 1)
         event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: Int64(frame.deltaY))
         event.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: Int64(frame.deltaX))
-        event.setIntegerValueField(.scrollWheelEventFixedPtDeltaAxis1, value: Int64(frame.deltaY) << 16)
-        event.setIntegerValueField(.scrollWheelEventFixedPtDeltaAxis2, value: Int64(frame.deltaX) << 16)
+        event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: frame.preciseDeltaY / 10.0)
+        event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: frame.preciseDeltaX / 10.0)
         event.setIntegerValueField(Self.scrollPhaseField, value: frame.scrollPhase)
         event.setIntegerValueField(Self.momentumPhaseField, value: frame.momentumPhase)
         event.setIntegerValueField(.eventSourceUserData, value: RapooHardware.syntheticEventTag)
 
-        event.post(tap: .cghidEventTap)
+        event.post(tap: .cgSessionEventTap)
     }
 
     /// Posts a smooth pixel-level scroll event (vertical and/or horizontal).

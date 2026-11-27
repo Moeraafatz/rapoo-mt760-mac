@@ -30,13 +30,14 @@ public enum SmoothScrollPreset: String, Codable, CaseIterable, Identifiable, Sen
         }
     }
 
-    /// Exponential decay rate (lambda, 1/sec) — lower = longer trackpad inertia coast.
+    /// Critically-damped spring angular frequency ω (rad/s).
+    /// Lower ω = longer, silkier MacBook Trackpad deceleration curve; higher ω = snappier stop.
     public var decayRate: Double {
         switch self {
-        case .trackpad: return 6.8
-        case .crisp: return 18.0
-        case .balanced: return 11.5
-        case .fluid: return 5.5
+        case .trackpad: return 10.5
+        case .crisp: return 19.0
+        case .balanced: return 13.5
+        case .fluid: return 8.0
         case .linear: return 14.0
         }
     }
@@ -44,21 +45,21 @@ public enum SmoothScrollPreset: String, Codable, CaseIterable, Identifiable, Sen
     /// Base pixel impulse per wheel notch.
     public var pixelsPerNotch: Double {
         switch self {
-        case .trackpad: return 74.0
-        case .crisp: return 46.0
-        case .balanced: return 60.0
-        case .fluid: return 82.0
-        case .linear: return 52.0
+        case .trackpad: return 84.0
+        case .crisp: return 54.0
+        case .balanced: return 68.0
+        case .fluid: return 96.0
+        case .linear: return 58.0
         }
     }
 
     /// Progressive velocity boost multiplier when flicking consecutive wheel notches quickly.
     public var flickAcceleration: Double {
         switch self {
-        case .trackpad: return 0.45
-        case .crisp: return 0.15
-        case .balanced: return 0.30
-        case .fluid: return 0.55
+        case .trackpad: return 0.55
+        case .crisp: return 0.20
+        case .balanced: return 0.35
+        case .fluid: return 0.65
         case .linear: return 0.0
         }
     }
