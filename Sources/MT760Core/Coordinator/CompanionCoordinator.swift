@@ -77,6 +77,7 @@ public final class CompanionCoordinator: ObservableObject {
     private var deviceTimer: Timer?
     private var lowBatteryNotified: Bool = false
     private var terminateObserver: NSObjectProtocol?
+    private var hasStarted: Bool = false
 
     public init(configStore: ConfigStore = ConfigStore()) {
         self.configStore = configStore
@@ -92,6 +93,11 @@ public final class CompanionCoordinator: ObservableObject {
     }
 
     public func start() {
+        guard !hasStarted else {
+            refreshSystemStatus()
+            return
+        }
+        hasStarted = true
         powerAssertions.begin()
 
         isAccessibilityTrusted = EventTapManager.isAccessibilityTrusted(prompt: false)
@@ -120,7 +126,16 @@ public final class CompanionCoordinator: ObservableObject {
             }
         }
 
-        appendLog(.system, "MT760 Companion started (macOS \(ProcessInfo.processInfo.operatingSystemVersionString))")
+        appendLog(.system, "MT760 Companion started (\(Bundle.main.bundlePath))")
+    }
+
+    public func refreshSystemStatus() {
+        isAccessibilityTrusted = EventTapManager.isAccessibilityTrusted(prompt: false)
+        isSecureInputEnabled = EventTapManager.isSecureInputEnabled()
+        refreshLaunchAtLoginStatus()
+        if isAccessibilityTrusted && !isEventTapRunning {
+            startEventTapIfPossible()
+        }
     }
 
     public func shutdown() {

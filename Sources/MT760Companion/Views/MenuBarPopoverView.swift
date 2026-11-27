@@ -65,7 +65,7 @@ struct MenuBarPopoverView: View {
             Label("Accessibility Permission Required", systemImage: "exclamationmark.triangle.fill")
                 .font(.caption.bold())
                 .foregroundStyle(.orange)
-            Text("Grant Accessibility access so MT760 Companion can intercept scroll & side buttons.")
+            Text("If already toggled ON after an update, select MT760 Companion in Accessibility, click (−) to remove it, then (+) to re-add from /Applications.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
             HStack {
@@ -77,6 +77,11 @@ struct MenuBarPopoverView: View {
 
                 Button("Open Settings") {
                     coordinator.openAccessibilitySettings()
+                }
+                .controlSize(.small)
+
+                Button("Re-check") {
+                    coordinator.refreshSystemStatus()
                 }
                 .controlSize(.small)
             }
